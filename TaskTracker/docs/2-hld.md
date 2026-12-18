@@ -1,14 +1,33 @@
-# High-Level Design (HLD): Task Tracker CLI
+# High-Level Design (HLD): 
 
-## 1. Overview & Constraints
-- **Application:** Command-line Task Tracker built in Java.
-- **Interfaces:** CLI-only (direct CLI arguments and interactive console menu). No browser UI, HTTP/REST API, or external web/application frameworks.
-- **Persistence:** One JSON file per task inside a single storage folder (e.g., `1.json`, `2.json`).
+## 1. Purpose
+- **Task Tracker CLI** is a handy tool to manage tasks - add.update, delete, list tasks and update status of a task.
 
-## 2. System Architecture & Layers
-1. **UI Layer (CLI):** Existing Java console layer that captures input (arguments or interactive prompts) and writes output to the console.
+## 2. In Scope
+- add a task
+- delete a task
+- list tasks
+- update task to in-progress or done
+- list by status
+- task management using CLI
+- tasks persistence in JSON Files
+- graceful error handling
+
+## 3. Out of Scope
+- Authentication, Reliability, Scalability ( not required for a tool )
+- Multi User Access
+- GUI
+
+## 4. Contraints
+- Java as Programmins Languauge
+- Java Framework , and no external Libraries
+- File Storage and JSON Format
+- Each CLI Command is short lived. Each command is processed by the app, reads/saves data to the file, inform and exits.
+
+## 5. System Architecture - Layered, Single Process Design
+1. **UI Layer (CLI):** Existing Java console layer that captures commands and writes output to the console.
 2. **Middle / Application & Domain Layer (JVM):** Orchestrates commands, enforces task lifecycle rules, coordinates storage, and shapes display data.
-3. **Storage Layer (Folder + JNI File Access):** Existing Java JNI-backed file layer reading and writing per-task JSON files in a single directory.
+3. **Storage Layer (Folder + Java API):** This layer reads and/or writes tasks in file in JSON format.
 
 ## 3. Domain Boundaries & Components
 
@@ -39,11 +58,6 @@ Supports single-shot execution via command-line arguments:
 - `task-cli mark-done <id>`
 - `task-cli list [done|todo|in-progress]`
 
-### Interactive Menu Mode
-1. **Main Menu:** `1. Add Task`, `2. List Tasks`, `3. Exit App`.
-2. **Add Task Flow:** Collect input in `UIManager` -> delegate to `TaskManager` -> update memory & persist via `StorageManager` -> display result -> return to Main Menu.
-3. **List Task Menu:** Filter by `All`, `Done`, `Not Done` / `Todo`, or `In Progress` via `TaskManager` display data, and allow selecting a task to enter the **Task Menu**.
-4. **Task Menu:** `Update`, `Delete`, or `Go Back to Main Menu` (with status transitions `in-progress` / `done` handled cleanly and persisted via `StorageManager`).
 
 ## 5. Error & Edge-Case Handling
 - **Missing storage folder / empty state on startup:** Treat as zero existing tasks; create directory/files on first write.
