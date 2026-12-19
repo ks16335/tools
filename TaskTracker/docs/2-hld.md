@@ -1,65 +1,53 @@
-# High-Level Design (HLD): 
+# High-Level Design (HLD) — Task Tracker CLI
 
 ## 1. Purpose
-- **Task Tracker CLI** is a handy tool to manage tasks - add.update, delete, list tasks and update status of a task.
+- **Task Tracker CLI** is a standalone command-line tool to manage tasks — add, update descriptions, delete tasks, list/filter tasks, and update task statuses.
 
 ## 2. In Scope
-- add a task
-- delete a task
-- list tasks
-- update task to in-progress or done
-- list by status
-- task management using CLI
-- tasks persistence in JSON Files
-- graceful error handling
+- Add a task
+- Update the description of a task
+- Delete a task
+- List all tasks
+- Update task status (`todo`, `in-progress`, `done`)
+- List tasks filtered by status
+- CLI-based interaction
+- Local JSON file persistence
+- Graceful error handling
 
 ## 3. Out of Scope
-- Authentication, Reliability, Scalability ( not required for a tool )
-- Multi User Access
-- GUI
+- Authentication, multi-user access, or concurrent multi-process locking
+- Distributed reliability, SLAs, or horizontal scalability
+- Graphical user interface (GUI)
 
-## 4. Contraints
-- Java as Programmins Languauge
-- Java Framework , and no external Libraries
-- File Storage and JSON Format
-- Each CLI Command is short lived. Each command is processed by the app, reads/saves data to the file, inform and exits.
+## 4. Constraints
+- **Language & Runtime:** Java using standard JDK APIs only (no external libraries or frameworks)
+- **Persistence Format:** JSON files on disk
+- **Execution Model:** Short-lived per-command invocations — each command processes the request, reads/writes disk state as needed, reports the outcome, and exits
 
-## 5. System Architecture - Layered, Single Process Design
-1. **UI Layer (CLI):** Existing Java console layer that captures commands and writes output to the console.
-2. **Middle / Application & Domain Layer (JVM):** Orchestrates commands, enforces task lifecycle rules, coordinates storage, and shapes display data.
-3. **Storage Layer (Folder + Java API):** This layer reads and/or writes tasks in file in JSON format.
+## 5. Flow
+- **Write:** User issues a command (e.g., `task-cli add "task1"`), the app processes it using the provided arguments, stores/updates the task in storage, and confirms to the user.
+- **Read:** User requests tasks (all or by status) -> the app reads from storage -> displays results to the user.
+- **Invalid / Missing Input:** The app rejects the request without modifying storage.
 
-## 3. Domain Boundaries & Components
+## 6. System Architecture (Layered, Single-Process)
+1. **UI Layer (Command-Line Interface):** Captures commands and arguments (or interactive prompts) and displays results or errors to the user.
+2. **Application & Domain Layer (JVM Process):** Processes user intents, enforces task rules and state transitions, and coordinates persistence without leaking storage details to the UI.
+3. **Storage Layer (File System):** Persists and retrieves tasks as JSON files on disk, keeping file mechanics isolated from user-facing flow.
 
-### Core Domain
-- **`Task` (Core Entity):** Holds task attributes and lifecycle states (`todo`, `in-progress`, `done`). Accessed and mutated exclusively by `TaskManager`.
-- **`TaskManager`:** Holds the in-memory task collection, executes business/state operations (`add`, `update`, `delete`, `mark-in-progress`, `mark-done`, `list`/filtering), coordinates persistence through `StorageManager`, and prepares display data objects for `UIManager`. Never exposes `Task` instances to `UIManager` or `StorageManager`.
+## 7. Core Domain
+- **Domain:** Task Management (including task tracking via lifecycle states: `todo`, `in-progress`, `done`).
+- **Business Entity:** `Task` — uniquely identified record with a description, status, and creation/update timestamps.
+- **Capabilities:** Create, update description, delete, transition status, and list/filter tasks.
 
-### Supporting Domain
-- **`UIManager`:** Bridges console input and console output. Routes commands to `TaskManager` and renders display data objects received back. Never accesses `Task` directly and never calls `StorageManager`.
-- **`StorageManager` (`FileReader`, `FileWriter`):** Wraps per-task JSON file operations over the JNI layer (read, write/save, delete). Works with raw JSON/field payloads rather than `Task` entities directly.
+## 8. Operational Guardrails (NFRs)
+- **Data Integrity:** Avoid leaving half-written or corrupted JSON on failed writes; surface errors rather than reporting false success.
+- **CLI Ergonomics & Exit Behavior:** Emit clear console messages and non-zero exit codes on invalid arguments, missing IDs, or I/O failures.
+- **Footprint & Startup:** Fast cold start, low memory footprint, no background daemons, and no network calls.
+- **Storage Location:** Default to a defined local directory (e.g., current working directory or user config path), with override support if needed for testing.
 
-### Cross-Cutting Domain
-- Shared validation rules, ID assignment and timestamp handling, typed domain/storage errors, and common utilities shared across boundaries without leaking JNI internals into the CLI.
-
-## 4. Execution Modes & Flows
-
-### Prep / Startup Phase
-1. Java entry invokes `UIManager`.
-2. `UIManager` requests task initialization from `TaskManager`.
-3. `TaskManager` loads existing task records via `StorageManager` and populates its in-memory state.
-
-### Direct CLI Mode (Argument-Driven)
-Supports single-shot execution via command-line arguments:
-- `task-cli add "<description>"`
-- `task-cli update <id> "<description>"`
-- `task-cli delete <id>`
-- `task-cli mark-in-progress <id>`
-- `task-cli mark-done <id>`
-- `task-cli list [done|todo|in-progress]`
-
-
-## 5. Error & Edge-Case Handling
-- **Missing storage folder / empty state on startup:** Treat as zero existing tasks; create directory/files on first write.
-- **Invalid CLI arguments / menu choices / missing task ID:** Reject cleanly with a clear message without mutating state or corrupting existing task files.
-- **Storage / JNI failures:** Surface a clear error through `UIManager` rather than failing silently.
+## 9. Key Decisions (Summary)
+| Decision | Choice | Trade-off |
+| :--- | :--- | :--- |
+| Persistence | JSON files on disk | Human-readable and zero-dependency; no relational queries or multi-writer locking |
+| Dependencies | Standard JDK only | No supply-chain/build overhead; custom JSON handling required |
+| Lifecycle | Short-lived CLI invocations | Simple mental model and clean boundaries; re-reads disk state per run |
