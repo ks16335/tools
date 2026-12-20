@@ -11,8 +11,14 @@
 			"installMaven": "true",
 			"installGradle": "false"
 		},
+		"ghcr.io/devcontainers/features/node:1": {},
 		"ghcr.io/devcontainer-config/features/dot-config:5": {}
-	}
+	},
+
+	"overrideFeatureInstallOrder": [
+		"ghcr.io/devcontainers/features/node",
+		"ghcr.io/devcontainer-config/features/dot-config"
+	]
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	// "forwardPorts": [],
